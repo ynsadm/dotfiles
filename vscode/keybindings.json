@@ -180,8 +180,8 @@
   { "key": "cmd+shift+v", "command": "workbench.action.splitEditorRight" },
   {
     "key": "cmd+shift+m",
-    "command": "markdown.showPreview",
-    "when": "editorLangId == 'markdown' && !notebookEditorFocused",
+    "command": "workbench.action.toggleEditorType",
+    "when": "resourceExtname == .md && !notebookEditorFocused"
   },
   {
     "key": "cmd+r",

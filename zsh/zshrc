@@ -1,6 +1,18 @@
-# Initialize completion system
-# 
+# ─── Homebrew ───
+# Look up the prefix once; `brew --prefix` is slow to call repeatedly.
+if [[ -z "$HOMEBREW_PREFIX" ]] && command -v brew >/dev/null 2>&1; then
+  export HOMEBREW_PREFIX="$(brew --prefix)"
+fi
 
+# ─── History ───
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history       # Share history across open shells
+setopt hist_ignore_dups    # Don't record a command twice in a row
+setopt hist_ignore_space   # Don't record commands that start with a space
+
+# ─── Completion ───
 # Case insensitive completion
 zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|=*' 'l:|=* r:|=*'
 
@@ -11,34 +23,60 @@ zstyle ':completion:*' expand prefix suffix
 # Better UI for completion
 zstyle ':completion:*' menu select
 
-# Suggest fixes for mistyped commands
-setopt correct            
-
-# Zsh plugins
-source $(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-source $(brew --prefix)/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-
-# Oh-my-posh
-eval "$(oh-my-posh init zsh --config ~/.oh-my-posh/theme.omp.json)"
-
-# The following lines have been added by Docker Desktop to enable Docker CLI completions.
-fpath=(/Users/younes/.docker/completions $fpath)
+# Completions from Homebrew packages and Docker Desktop
+[[ -n "$HOMEBREW_PREFIX" ]] && fpath=("$HOMEBREW_PREFIX/share/zsh/site-functions" $fpath)
+fpath=("$HOME/.docker/completions" $fpath)
 autoload -Uz compinit
 compinit
-# End of Docker CLI completions
 
-# Nvm
+# Suggest fixes for mistyped commands
+setopt correct
+
+# ─── Prompt ───
+eval "$(oh-my-posh init zsh --config ~/.oh-my-posh/theme.omp.json)"
+
+# ─── Node (nvm) ───
+# Loading nvm.sh adds ~0.2s to every shell, so only the default Node version is
+# put on PATH here; nvm itself loads the first time you run `nvm`.
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  _nvm_bin=()
+  if [[ -r "$NVM_DIR/alias/default" ]]; then
+    # Highest installed version matching the default alias (e.g. "24" → v24.18.0)
+    _nvm_bin=( "$NVM_DIR"/versions/node/v${"$(<"$NVM_DIR/alias/default")"#v}*/bin(Nn/On) )
+  fi
 
-# Pnpm
-export PNPM_HOME="/Users/younes/Library/pnpm"
+  if (( ${#_nvm_bin} )); then
+    path=("$_nvm_bin[1]" $path)
+    nvm() {
+      unfunction nvm
+      source "$NVM_DIR/nvm.sh"
+      [[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+      nvm "$@"
+    }
+  else
+    # Default alias is something like "node" or "lts/*": let nvm resolve it.
+    source "$NVM_DIR/nvm.sh"
+    [[ -s "$NVM_DIR/bash_completion" ]] && source "$NVM_DIR/bash_completion"
+  fi
+  unset _nvm_bin
+fi
+
+# ─── pnpm ───
+export PNPM_HOME="$HOME/Library/pnpm"
 case ":$PATH:" in
   *":$PNPM_HOME:"*) ;;
   *) export PATH="$PNPM_HOME:$PATH" ;;
 esac
-# Pnpm end
 
-alias python='/opt/homebrew/opt/python@3.13/bin/python3.13'
-export PATH="/Users/younes/.local/bin:$PATH"
+# ─── Python ───
+[[ -n "$HOMEBREW_PREFIX" ]] && alias python="$HOMEBREW_PREFIX/opt/python@3.13/bin/python3.13"
+
+export PATH="$HOME/.local/bin:$PATH"
+
+# ─── Plugins ───
+# zsh-syntax-highlighting must be sourced last.
+if [[ -n "$HOMEBREW_PREFIX" ]]; then
+  source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+  source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi

@@ -2,7 +2,7 @@
   // ───────────────────────────── Editor: font & text ─────────────────────────────
   "editor.fontFamily": "JetBrains Mono, Fira Code, monospace",
   "editor.fontLigatures": true,
-  "editor.fontSize": 13,
+  "editor.fontSize": 12.5,
   "editor.mouseWheelZoom": false,
   "editor.tabSize": 2,
 
@@ -196,4 +196,5 @@
     { "before": ["K"], "commands": ["lineBreakInsert"], "silent": true },
   ],
   "chat.titleBar.signIn.enabled": false,
+  "terminal.integrated.initialHint": false,
 }

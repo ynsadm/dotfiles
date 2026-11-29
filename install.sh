@@ -1,13 +1,11 @@
 #!/usr/bin/env bash
-set -e
+set -euo pipefail
 
 # Resolve the dotfiles dir from this script's own location, so the repo can be
 # cloned anywhere (not just ~/Dotfiles).
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKUP_DIR="$HOME/Dotfiles-backup"
 
 echo "🔗 Installing dotfiles..."
-mkdir -p "$BACKUP_DIR"
 
 # Detect OS
 OS="$(uname -s)"
@@ -24,48 +22,25 @@ else
     exit 1
 fi
 
-mkdir -p "$VSCODE_DIR" "$CURSOR_DIR"
-
 # -----------------
-# Helper function: backup + symlink
+# Helper function: symlink, replacing whatever is already there
 # -----------------
 link() {
     local TARGET="$1"
     local LINK_NAME="$2"
-    
-    # Create a relative backup path structure
-    local RELATIVE_PATH="${LINK_NAME#"$HOME/"}"
-    
-    # Remove leading dot from path to make it visible in Finder
-    local VISIBLE_PATH="${RELATIVE_PATH#.}"
-    VISIBLE_PATH="${VISIBLE_PATH#/}"  # Remove leading slash if any
-    
-    local BACKUP_PATH="$BACKUP_DIR/$(dirname "$VISIBLE_PATH")"
-    local BACKUP_FILE="$BACKUP_PATH/$(basename "$LINK_NAME").backup"
-    
-    if [ -e "$LINK_NAME" ] || [ -L "$LINK_NAME" ]; then
-        mkdir -p "$BACKUP_PATH"
-        mv "$LINK_NAME" "$BACKUP_FILE"
-        echo "📦 Backed up to: $BACKUP_FILE"
-    else
-        echo "⏭️ No existing file to backup: $(basename "$LINK_NAME")"
-    fi
-    
-    ln -sf "$TARGET" "$LINK_NAME"
-    echo "✅ Linked $(basename "$LINK_NAME")"
+
+    mkdir -p "$(dirname "$LINK_NAME")"
+    rm -rf "$LINK_NAME"
+    ln -s "$TARGET" "$LINK_NAME"
+    echo "✅ Linked $LINK_NAME"
 }
 
 # -----------------
 # Symlink Dotfiles
 # -----------------
 link "$DOTFILES/zsh/zshrc" "$HOME/.zshrc"
-
 link "$DOTFILES/vim/vimrc" "$HOME/.vimrc"
-
-mkdir -p "$HOME/.oh-my-posh"
 link "$DOTFILES/oh-my-posh/theme.omp.json" "$HOME/.oh-my-posh/theme.omp.json"
-
-mkdir -p "$HOME/.config/ghostty"
 link "$DOTFILES/ghostty/config" "$HOME/.config/ghostty/config"
 
 link "$DOTFILES/vscode/settings.json" "$VSCODE_DIR/settings.json"
@@ -77,9 +52,10 @@ link "$DOTFILES/cursor/keybindings.json" "$CURSOR_DIR/keybindings.json"
 # -----------------
 # Zsh as default shell
 # -----------------
-if [ "$SHELL" != "$(which zsh)" ]; then
+ZSH_PATH="$(command -v zsh || true)"
+if [ -n "$ZSH_PATH" ] && [ "${SHELL:-}" != "$ZSH_PATH" ]; then
     echo "🔧 Changing default shell to Zsh..."
-    chsh -s "$(which zsh)" || echo "⚠️ Could not change default shell, please run manually."
+    chsh -s "$ZSH_PATH" || echo "⚠️ Could not change default shell, please run manually."
 fi
 
 # -----------------
@@ -113,23 +89,34 @@ if ! command -v brew >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "Installing Brew packages..."
+echo "📦 Installing Brew packages..."
 brew bundle --file="$DOTFILES/brew/Brewfile"
 
 # -----------------
-# Oh My Posh Installation
+# Node (nvm + pnpm)
 # -----------------
-if ! command -v oh-my-posh >/dev/null 2>&1; then
-    echo "✨ Installing Oh My Posh..."
-    brew install jandedobbeleer/oh-my-posh/oh-my-posh
+export NVM_DIR="$HOME/.nvm"
+if [ ! -s "$NVM_DIR/nvm.sh" ]; then
+    echo "🟢 Installing nvm..."
+    # PROFILE=/dev/null stops the installer from editing ~/.zshrc (it's a
+    # symlink into this repo, and zshrc already loads nvm).
+    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.5/install.sh | PROFILE=/dev/null bash
 fi
 
-# -----------------
-# Load theme in zshrc
-# -----------------
-if ! grep -q "oh-my-posh init zsh" "$HOME/.zshrc"; then
-    echo 'eval "$(oh-my-posh init zsh --config $HOME/.oh-my-posh/theme.omp.json)"' >> "$HOME/.zshrc"
-    echo "✨ Added Oh My Posh theme loading to zshrc"
+# nvm.sh isn't compatible with `set -u`
+set +u
+source "$NVM_DIR/nvm.sh"
+if ! nvm ls default >/dev/null 2>&1; then
+    echo "🟢 Installing Node LTS..."
+    nvm install --lts
+    nvm alias default 'lts/*'
+fi
+nvm use default >/dev/null
+set -u
+
+if ! command -v pnpm >/dev/null 2>&1; then
+    echo "📦 Installing pnpm..."
+    npm install -g pnpm
 fi
 
 echo "🎉 All dotfiles installed successfully!"

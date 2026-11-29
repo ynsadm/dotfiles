@@ -5,7 +5,8 @@
 set clipboard=unnamed         " Sync with System Clipboard
 set nocompatible              " Modern Vim, not Vi
 syntax enable                 " Enable syntax highlighting
-syntax on                     " Turn on syntax highlighting set termguicolors             " Enable true colors support
+syntax on                     " Turn on syntax highlighting
+set termguicolors             " Enable true colors support
 set number                    " Show line numbers
 set cursorline                " Highlight current line
 set showmatch                 " Highlight matching brackets

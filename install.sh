@@ -121,3 +121,5 @@ fi
 
 echo "🎉 All dotfiles installed successfully!"
 echo "➡️ Restart your terminal to see Zsh + Oh My Posh with your theme."
+echo "➡️ For Obsidian, open your vault once, quit Obsidian, then run:"
+echo "   $DOTFILES/obsidian/install.sh <vault-path>"

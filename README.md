@@ -36,9 +36,3 @@ Obsidian keeps its settings inside each vault, so they aren't symlinked:
 
 This overwrites the vault's settings, hotkeys, plugins and `.obsidian.vimrc`,
 and adds any template from `obsidian/templates` it doesn't already have.
-
-After changing settings in your main vault, copy them back into the repo:
-
-```bash
-./obsidian/sync.sh
-```

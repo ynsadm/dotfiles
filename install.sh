@@ -93,6 +93,28 @@ echo "📦 Installing Brew packages..."
 brew bundle --file="$DOTFILES/brew/Brewfile"
 
 # -----------------
+# Fonts (macOS)
+# -----------------
+# True if macOS has registered the font, given its PostScript name. A font file
+# can be in ~/Library/Fonts without apps being able to see it.
+font_registered() {
+    [ "$(osascript -l JavaScript -e "ObjC.import('AppKit'); !\$.NSFont.fontWithNameSize('$1', 12).isNil()" 2>/dev/null)" = "true" ]
+}
+
+fonts_registered() {
+    font_registered "JetBrainsMono-Regular" && font_registered "MesloLGS-NF-Regular"
+}
+
+if [[ "$OS" == "Darwin" ]] && ! fonts_registered; then
+    echo "🔤 Restarting the macOS font service to pick up new fonts..."
+    killall fontd 2>/dev/null || true # macOS starts it again automatically
+    for _ in {1..15}; do
+        sleep 2
+        if fonts_registered; then break; fi
+    done
+fi
+
+# -----------------
 # Node (nvm + pnpm)
 # -----------------
 export NVM_DIR="$HOME/.nvm"
@@ -117,6 +139,47 @@ set -u
 if ! command -v pnpm >/dev/null 2>&1; then
     echo "📦 Installing pnpm..."
     npm install -g pnpm
+fi
+
+# -----------------
+# Check the result
+# -----------------
+echo "🔍 Checking the setup..."
+FAILED=0
+
+check() {
+    local LABEL="$1"
+    shift
+    if "$@" >/dev/null 2>&1; then
+        echo "✅ $LABEL"
+    else
+        echo "❌ $LABEL"
+        FAILED=1
+    fi
+}
+
+# Run a command the way a newly opened terminal would (`eval` expands aliases)
+in_new_shell() {
+    env -i HOME="$HOME" USER="${USER:-}" TERM="${TERM:-xterm-256color}" \
+        PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+        "$ZSH_PATH" -lic 'eval "$1"' zsh "$1" </dev/null
+}
+
+check "Oh My Posh prompt" in_new_shell 'oh-my-posh version && [[ -n "$POSH_SHELL" ]]'
+check "Node" in_new_shell 'node --version'
+check "pnpm" in_new_shell 'pnpm --version'
+check "Python" in_new_shell 'python --version'
+if [[ "$OS" == "Darwin" ]]; then
+    check "Fonts" fonts_registered
+fi
+
+if ! git config --global user.email >/dev/null; then
+    echo "⚠️ Git has no email set. Run: git config --global user.email <your GitHub email>"
+fi
+
+if [ "$FAILED" -ne 0 ]; then
+    echo "❌ Some checks failed, see above."
+    exit 1
 fi
 
 echo "🎉 All dotfiles installed successfully!"

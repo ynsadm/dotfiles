@@ -40,6 +40,7 @@ link() {
 # -----------------
 link "$DOTFILES/zsh/zshrc" "$HOME/.zshrc"
 link "$DOTFILES/vim/vimrc" "$HOME/.vimrc"
+link "$DOTFILES/vim/autoload/airline/themes/tokyonight_moon.vim" "$HOME/.vim/autoload/airline/themes/tokyonight_moon.vim"
 link "$DOTFILES/oh-my-posh/theme.omp.json" "$HOME/.oh-my-posh/theme.omp.json"
 link "$DOTFILES/ghostty/config" "$HOME/.config/ghostty/config"
 
@@ -142,6 +143,13 @@ if ! command -v pnpm >/dev/null 2>&1; then
 fi
 
 # -----------------
+# Vim plugins
+# -----------------
+# After Node, which coc.nvim needs. Only installs the ones that are missing.
+echo "🧩 Installing Vim plugins..."
+vim -es -u "$HOME/.vimrc" -i NONE -c "PlugInstall --sync" -c "qa!" </dev/null >/dev/null 2>&1 || true
+
+# -----------------
 # Check the result
 # -----------------
 echo "🔍 Checking the setup..."
@@ -169,6 +177,8 @@ check "Oh My Posh prompt" in_new_shell 'oh-my-posh version && [[ -n "$POSH_SHELL
 check "Node" in_new_shell 'node --version'
 check "pnpm" in_new_shell 'pnpm --version'
 check "Python" in_new_shell 'python --version'
+check "Vim theme" vim -es -u "$HOME/.vimrc" -i NONE \
+    -c 'if get(g:, "colors_name", "") ==# "tokyonight-moon" | qa! | else | cquit | endif'
 if [[ "$OS" == "Darwin" ]]; then
     check "Fonts" fonts_registered
 fi

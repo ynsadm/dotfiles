@@ -75,14 +75,18 @@ inoremap jj <Esc>
 if empty(glob('~/.vim/autoload/plug.vim'))
   silent !curl -fLo ~/.vim/autoload/plug.vim --create-dirs
     \ https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim
-  autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
 endif
 
-" Plugins - Make sure to run :PlugInstall after saving this file
+" Install missing plugins on startup, then reload this file to apply them
+autocmd VimEnter * ++once
+  \ if !empty(filter(values(g:plugs), '!isdirectory(v:val.dir)'))
+  \|   PlugInstall --sync | source $MYVIMRC
+  \| endif
+
 call plug#begin('~/.vim/plugged')
 
 " Color scheme
-Plug 'ghifarit53/tokyonight-vim'
+Plug 'folke/tokyonight.nvim', { 'rtp': 'extras/vim' }
 
 " Syntax highlighting enhancements
 Plug 'sheerun/vim-polyglot'              " Language pack
@@ -125,11 +129,15 @@ Plug 'Yggdroot/indentLine'
 call plug#end()
 
 " --- Plugin Settings ---
-" Color scheme - applied after plugins are loaded
-colorscheme tokyonight
-let g:tokyonight_style = 'night'
-let g:tokyonight_enable_italic = 1
-let g:tokyonight_transparent_background = 1  " Enable transparency support
+" Color scheme - same variant as Ghostty ("TokyoNight Moon").
+" silent! because it isn't there yet the first time Vim opens.
+set background=dark
+silent! colorscheme tokyonight-moon
+
+" The theme only sets GUI attributes; terminal Vim reads bold/italic/underline
+" from the cterm ones, so copy them over.
+call hlset(map(filter(hlget(), '!has_key(v:val, "linksto")'),
+  \ '{"name": v:val.name, "cterm": get(v:val, "gui", {})}'))
 
 " Ensure terminal transparency is maintained
 highlight Normal ctermbg=NONE guibg=NONE
@@ -137,6 +145,13 @@ highlight NonText ctermbg=NONE guibg=NONE
 highlight LineNr ctermbg=NONE guibg=NONE
 highlight SignColumn ctermbg=NONE guibg=NONE
 highlight EndOfBuffer ctermbg=NONE guibg=NONE
+
+" Same for the bars and split dividers. The theme leaves Vim's default "reverse"
+" on these, which would draw them as dark strips.
+for s:group in ['StatusLine', 'StatusLineNC', 'TabLine', 'TabLineFill', 'VertSplit']
+  execute 'highlight' s:group 'cterm=NONE gui=NONE ctermbg=NONE guibg=NONE'
+endfor
+highlight VertSplit guifg=#3b4261
 
 " NERDTree
 nnoremap <Leader>n :NERDTreeToggle<CR>
@@ -148,7 +163,7 @@ nnoremap <Leader>b :Buffers<CR>
 nnoremap <Leader>g :Rg<CR>
 
 " Airline
-let g:airline_theme = 'tokyonight'
+let g:airline_theme = 'tokyonight_moon'
 let g:airline_powerline_fonts = 1
 let g:airline#extensions#tabline#enabled = 1
 
